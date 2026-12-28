@@ -2,7 +2,7 @@ name: Publish KeyShift 0.2.1 preview
 on:
   push:
     branches: [release-assets/v0.2.1]
-    paths: ['dist/KeyShift-0.2.1.apk']
+    paths: ['dist/KeyShift-0.2.1.apk', '.github/workflows/publish-preview.yml']
 permissions:
   contents: write
 jobs:
@@ -17,7 +17,7 @@ jobs:
         run: |
           set -euo pipefail
           for file in KeyShift-0.2.1.apk KeyShift-0.2.1.apk.sha256 KeyShift-0.2.1-notes.md; do
-            gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GH_REPO/contents/dist/$file?ref=$GITHUB_SHA" > "$file"
+            gh api --jq '.content' "repos/$GH_REPO/contents/dist/$file?ref=$GITHUB_SHA" | base64 --decode > "$file"
           done
           echo '02afaec4c768e9d812f5e1b4fcb37d0139d4f4cf658da1543df46271fb9e6fa8  KeyShift-0.2.1.apk' | sha256sum -c -
           echo 'ae8547cda3a45199d2fe04a12663be07bde154a52c214933ae2bafdcb5ae1e09  KeyShift-0.2.1.apk.sha256' | sha256sum -c -
