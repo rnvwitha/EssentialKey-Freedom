@@ -1,6 +1,12 @@
 package app.keyshift.local;
 
 import android.app.AlertDialog;
+import android.content.ComponentName;
+import android.content.Intent;
+import android.content.IntentFilter;
+import android.content.pm.ActivityInfo;
+import org.robolectric.shadows.ShadowPackageManager;
+import org.robolectric.shadows.ShadowToast;
 import android.os.Looper;
 import android.os.SystemClock;
 import android.view.KeyEvent;
@@ -133,6 +139,60 @@ public class KeyShiftTest {
         engine.event(KEY, KEY, false, false, false, now);
         advance(500);
         assertEquals(Arrays.asList(3), actions);
+    }
+
+    private ComponentName installLauncher(Keys service, String name) {
+        ShadowPackageManager pm = shadowOf(service.getPackageManager());
+        ComponentName component = new ComponentName("example.player", "example.player." + name);
+        ActivityInfo activity = pm.addActivityIfNotPresent(component);
+        activity.exported = true;
+        activity.enabled = true;
+        pm.addOrUpdateActivity(activity);
+        IntentFilter launcher = new IntentFilter(Intent.ACTION_MAIN);
+        launcher.addCategory(Intent.CATEGORY_LAUNCHER);
+        pm.addIntentFilterForActivity(component, launcher);
+        return component;
+    }
+
+    private void runSavedApp(Keys service, ComponentName component) {
+        service.getSharedPreferences("keys", 0).edit()
+                .putString("a1", component.flattenToString()).apply();
+        service.perform(KeyEngine.DOUBLE);
+    }
+
+    @Test public void serviceStartsSelectedLauncherInNewTask() {
+        Keys service = Robolectric.buildService(Keys.class).create().get();
+        service.onServiceConnected();
+        try {
+            installLauncher(service, "First");
+            ComponentName chosen = installLauncher(service, "Second");
+            runSavedApp(service, chosen);
+            Intent started = shadowOf(service.getApplication()).getNextStartedActivity();
+            assertNotNull(started);
+            assertEquals(chosen, started.getComponent());
+            assertEquals(Intent.ACTION_MAIN, started.getAction());
+            assertTrue(started.hasCategory(Intent.CATEGORY_LAUNCHER));
+            assertTrue((started.getFlags() & Intent.FLAG_ACTIVITY_NEW_TASK) != 0);
+        } finally {
+            service.onDestroy();
+        }
+    }
+
+    @Test public void staleLauncherFallsBackOnlyWithinSelectedPackage() {
+        Keys service = Robolectric.buildService(Keys.class).create().get();
+        service.onServiceConnected();
+        try {
+            ComponentName updated = installLauncher(service, "NewActivity");
+            runSavedApp(service, new ComponentName("example.player", "example.player.OldActivity"));
+            Intent started = shadowOf(service.getApplication()).getNextStartedActivity();
+            assertNotNull(started);
+            assertEquals(updated, started.getComponent());
+            runSavedApp(service, new ComponentName("other.app", "other.app.Gone"));
+            assertNull(shadowOf(service.getApplication()).getNextStartedActivity());
+            assertTrue(ShadowToast.getTextOfLatestToast().contains("App unavailable"));
+        } finally {
+            service.onDestroy();
+        }
     }
 
     private TextView find(View view, String prefix) {

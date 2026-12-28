@@ -4,9 +4,13 @@ Give the Essential Key on your Nothing Phone (3a) a shortcut for each gesture. D
 
 **Experimental preview** · Android 11 or newer · No root · Works while unlocked
 
-[Download the signed APK](https://github.com/rnvwitha/EssentialKey-Freedom/releases/download/v0.2.0/KeyShift-0.2.0.apk) · [Release notes and checksum](https://github.com/rnvwitha/EssentialKey-Freedom/releases/tag/v0.2.0) · [Report a device result](https://github.com/rnvwitha/EssentialKey-Freedom/issues/new?template=device-report.md)
+[Download the signed APK](https://github.com/rnvwitha/EssentialKey-Freedom/releases/download/v0.2.1/KeyShift-0.2.1.apk) · [Release notes and checksum](https://github.com/rnvwitha/EssentialKey-Freedom/releases/tag/v0.2.1) · [Report a device result](https://github.com/rnvwitha/EssentialKey-Freedom/issues/new?template=device-report.md)
 
-> **Phone (3a) hardware testing is still needed.** Nothing OS decides which key events reach Android accessibility services. Essential Space or Recorder may still run alongside a shortcut. KeyShift leaves those system apps installed and enabled.
+> **Phone (3a) testing is ongoing.** Nothing OS decides which key events reach Android accessibility services. Essential Space or Recorder may still run alongside a shortcut. KeyShift leaves those system apps installed and enabled.
+
+## Upgrading from 0.1
+
+Install the preview over the old APK. Version 0.2.1 addresses the “Shortcut unavailable” error when opening installed apps from the accessibility service. Your saved app selections carry over. Tap an assigned gesture and choose **Run current action**, then test the same gesture with the phone unlocked.
 
 ## Try it on your phone
 

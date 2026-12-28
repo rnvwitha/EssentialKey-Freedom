@@ -2,7 +2,10 @@ package app.keyshift.local;
 
 import android.accessibilityservice.AccessibilityService;
 import android.app.KeyguardManager;
+import android.content.ActivityNotFoundException;
 import android.content.ComponentName;
+import android.content.pm.ActivityInfo;
+import android.content.pm.ResolveInfo;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.media.AudioManager;
@@ -70,6 +73,32 @@ public final class Keys extends AccessibilityService {
                 event.isCanceled(), event.getEventTime());
     }
 
+    private void openApp(String saved) {
+        ComponentName selected = ComponentName.unflattenFromString(saved);
+        if (selected == null) throw new ActivityNotFoundException();
+
+        // App updates can replace the launcher activity or alias. Prefer the exact
+        // selected entry, and only fall back within the original package.
+        Intent query = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                .setPackage(selected.getPackageName());
+        ComponentName target = null;
+        for (ResolveInfo result : getPackageManager().queryIntentActivities(query, 0)) {
+            ActivityInfo info = result.activityInfo;
+            if (info == null || !info.exported || !selected.getPackageName().equals(info.packageName)) continue;
+            ComponentName entry = new ComponentName(info.packageName, info.name);
+            if (entry.equals(selected)) {
+                target = entry;
+                break;
+            }
+            if (target == null) target = entry;
+        }
+        if (target == null) throw new ActivityNotFoundException();
+
+        // AccessibilityService is not an Activity. Android requires NEW_TASK here.
+        startActivity(Intent.makeMainActivity(target).addFlags(
+                Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));
+    }
+
     void perform(int index) {
         if (live != this || !unlocked()) return;
         String action = prefs.getString("a" + index, DEFAULTS[index]);
@@ -93,15 +122,20 @@ public final class Keys extends AccessibilityService {
                     if (performGlobalAction(GLOBAL_ACTION_NOTIFICATIONS)) return;
                     break;
                 default:
-                    ComponentName app = ComponentName.unflattenFromString(action);
-                    if (app == null) break;
-                    startActivity(Intent.makeMainActivity(app).addFlags(
-                            Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED));
+                    openApp(action);
                     return;
             }
-        } catch (RuntimeException unavailable) {
-            // A chosen app can be uninstalled or blocked after it was selected.
+        } catch (ActivityNotFoundException missing) {
+            Toast.makeText(this, "App unavailable. Choose an installed app again.", Toast.LENGTH_LONG).show();
+            return;
+        } catch (SecurityException blocked) {
+            Toast.makeText(this, "Android blocked this shortcut. Check app access.", Toast.LENGTH_LONG).show();
+            return;
+        } catch (RuntimeException failed) {
+            Toast.makeText(this, "Shortcut failed (" + failed.getClass().getSimpleName() + ")",
+                    Toast.LENGTH_LONG).show();
+            return;
         }
-        Toast.makeText(this, "Shortcut unavailable", Toast.LENGTH_SHORT).show();
+        Toast.makeText(this, "System action unavailable", Toast.LENGTH_SHORT).show();
     }
 }
