@@ -1,0 +1,28 @@
+name: Publish KeyShift 0.2.1 preview
+on:
+  push:
+    branches: [release-assets/v0.2.1]
+    paths: ['dist/KeyShift-0.2.1.apk']
+permissions:
+  contents: write
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify pre-signed assets and attach to the source revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          for file in KeyShift-0.2.1.apk KeyShift-0.2.1.apk.sha256 KeyShift-0.2.1-notes.md; do
+            gh api -H 'Accept: application/vnd.github.raw+json' "repos/$GH_REPO/contents/dist/$file?ref=$GITHUB_SHA" > "$file"
+          done
+          echo '02afaec4c768e9d812f5e1b4fcb37d0139d4f4cf658da1543df46271fb9e6fa8  KeyShift-0.2.1.apk' | sha256sum -c -
+          echo 'ae8547cda3a45199d2fe04a12663be07bde154a52c214933ae2bafdcb5ae1e09  KeyShift-0.2.1.apk.sha256' | sha256sum -c -
+          echo 'af52381ef8fa6afbcdd52e804ba3962cd5d61ba028ccf258b332ec39254e8b1f  KeyShift-0.2.1-notes.md' | sha256sum -c -
+          sha256sum -c KeyShift-0.2.1.apk.sha256
+          gh release create v0.2.1 KeyShift-0.2.1.apk KeyShift-0.2.1.apk.sha256 \
+            --target e0f98574bea19860621e10a7e004f3db3a483d50 --prerelease --title "KeyShift 0.2.1 · Installed app launch fix" \
+            --notes-file KeyShift-0.2.1-notes.md
